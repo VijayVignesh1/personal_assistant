@@ -1,7 +1,8 @@
 import asyncio
 from collections.abc import AsyncGenerator
-from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import ollama
 import pytest
 
 from personal_assistant.application.app import Application
@@ -57,165 +58,96 @@ def test_generate_response_db_search(app):
     response = app.generate_response(query)
     assert isinstance(response, AsyncGenerator)
 
-def test_split_response_and_memory(app):
-    """Test the split_response_and_memory method of the Application class."""
+@pytest.mark.asyncio
+async def test_process_memory(app):
+    """Test the process_memory method of the Application class."""
+    context = [
+        {"role": "user", "content": "Remember this important detail."}
+    ]
 
-    async def mock_stream():
-        content = """
-        <|response_start|>
-        This is a response.
-        <|response_end|>
-        <|memory_updates_start|>
-        [{"operation": "UPDATE", "memory_id": "1", "content": "Updated content", "importance": 0.5}]
-        <|memory_updates_end|>
-        """
+    # fake save_memories function
+    async def mock_async_generator(
+        context: str,
+        final_response: bool = False,
+        **kwargs
+    ) -> AsyncGenerator[ollama.ChatResponse, None]:
 
-        yield SimpleNamespace(
-            message=SimpleNamespace(content=content)
-        )
+        chunks = [
+            ollama.ChatResponse(
+                model="test-model",
+                created_at="2024-06-05T00:00:00Z",
+                done=False,
+                message=ollama.Message(
+                    role="assistant",
+                    content='[\n    {\n        "operation": "DELETE",\n        "memory_id": "002",',
+                ),
+            ),
+            ollama.ChatResponse(
+                model="test-model",
+                created_at="2024-06-05T00:00:00Z",
+                done=False,
+                message=ollama.Message(
+                    role="assistant",
+                    content='"content": "The user\'s name is Shiva Narayanan.",\n        "reason": "This memory duplicates the information already stored in mem_001, which preserves the more specific full-name information.",',
+                ),
+            ),
+            ollama.ChatResponse(
+                model="test-model",
+                created_at="2024-06-05T00:00:00Z",
+                done=False,
+                message=ollama.Message(
+                    role="assistant",
+                    content='\n        "importance": 0.99\n    },\n    {\n        "operation": "UPDATE",\n        "memory_id": "001",',
+                ),
+            ),
+            ollama.ChatResponse(
+                model="test-model",
+                created_at="2024-06-05T00:00:00Z",
+                done=False,
+                message=ollama.Message(
+                    role="assistant",
+                    content='"content": "The user\'s full name is Vausdev Krishna.",\n        "reason": "This memory contains more specific information than the redundant one.",',
+                ),
+            ),
+            ollama.ChatResponse(
+                model="test-model",
+                created_at="2024-06-05T00:00:00Z",
+                done=False,
+                message=ollama.Message(
+                    role="assistant",
+                    content='\n        "importance": 0.90\n    },\n    {\n        "operation": "ADD",\n        "memory_id": null,',
+                ),
+            ),
+            ollama.ChatResponse(
+                model="test-model",
+                created_at="2024-06-05T00:00:00Z",
+                done=False,
+                message=ollama.Message(
+                    role="assistant",
+                    content='"content": "The user lives in Dwaraka.",\n        "reason": "This is new information not captured by existing memories.",\n        "importance": 0.85\n    }\n]',
+                ),
+            ),
+        ]
+        
+        for chunk in chunks:
+            yield chunk
 
-    async def run_test():
-        results = []
-        async for item in app.split_response_and_memory(mock_stream()):
-            results.append(item)
-        assert any(item["type"] == "response" for item in results)
-        assert any(item["type"] == "memory_updates" for item in results)
-        for item in results:
-            if item["type"] == "response":
-                assert item["content"].strip() == "This is a response."
-            if item["type"] == "memory_updates":
-                assert item["content"] == [{"operation": "UPDATE", "memory_id": "1", "content": "Updated content", "importance": 0.5}]
+    app.response_generator.generate_response = mock_async_generator
 
-    asyncio.run(run_test())
+    app.db.save_memory = MagicMock()
+    app.db.update_memory = MagicMock()
+    app.db.delete_memory = MagicMock()
 
+    await app.process_memory(context)
 
-def test_split_response_and_memory_no_markers(app):
-    """Test the split_response_and_memory method of the Application class."""
+    # DELETE
+    app.db.delete_memory.assert_called_once_with("002")
 
-    async def mock_stream():
-        content = """
-        This is a response.
-        """
+    # UPDATE
+    app.db.update_memory.assert_called_once()
 
-        yield SimpleNamespace(
-            message=SimpleNamespace(content=content)
-        )
-
-    async def run_test():
-        results = []
-        async for item in app.split_response_and_memory(mock_stream()):
-            results.append(item)
-        assert any(item["type"] == "response" for item in results)
-        for item in results:
-            if item["type"] == "response":
-                assert item["content"].strip() == "This is a response."
-
-    asyncio.run(run_test())
-
-
-def test_split_response_and_memory_only_memory_updates(app):
-    """Test the split_response_and_memory method of the Application class with only memory updates."""
-
-    async def mock_stream():
-        content = """
-        <|memory_updates_start|>
-        [{"operation": "UPDATE", "memory_id": "1", "content": "Updated content", "importance": 0.5}]
-        <|memory_updates_end|>
-        """
-
-        yield SimpleNamespace(
-            message=SimpleNamespace(content=content)
-        )
-
-    async def run_test():
-        results = []
-        async for item in app.split_response_and_memory(mock_stream()):
-            results.append(item)
-        assert any(item["type"] == "memory_updates" for item in results)
-        for item in results:
-            if item["type"] == "memory_updates":
-                assert item["content"] == [{"operation": "UPDATE", "memory_id": "1", "content": "Updated content", "importance": 0.5}]
-
-    asyncio.run(run_test())
-
-
-def test_split_response_and_memory_only_response(app):
-    """Test the split_response_and_memory method of the Application class with only response."""
-
-    async def mock_stream():
-        content = """
-        <|response_start|>
-        This is a response.
-        <|response_end|>
-        """
-
-        yield SimpleNamespace(
-            message=SimpleNamespace(content=content)
-        )
-
-    async def run_test():
-        results = []
-        async for item in app.split_response_and_memory(mock_stream()):
-            results.append(item)
-        assert any(item["type"] == "response" for item in results)
-        for item in results:
-            if item["type"] == "response":
-                assert item["content"].strip() == "This is a response."
-
-    asyncio.run(run_test())
+    # ADD
+    app.db.save_memory.assert_called_once()
 
 
-# NOTE: Failing testcase. Address this case later.
-# def test_split_response_and_memory_only_response_start_marker(app):
-#     """Test the split_response_and_memory method of the Application class with only response and markers."""
 
-#     async def mock_stream():
-#         content = """
-#         <|response_start|>
-#         This is a response.
-#         """
-
-#         yield SimpleNamespace(
-#             message=SimpleNamespace(content=content)
-#         )
-
-#     async def run_test():
-#         results = []
-#         async for item in app.split_response_and_memory(mock_stream()):
-#             results.append(item)
-#         assert any(item["type"] == "response" for item in results)
-#         for item in results:
-#             if item["type"] == "response":
-#                 print("asda", item["content"])
-#                 assert item["content"].strip() == "This is a response."  # since safe_length removes last few characters
-
-#     asyncio.run(run_test())
-
-
-# NOTE: Failing testcase. Address this case later.
-# def test_split_response_and_memory_only_response_end_marker(app):
-#     """Test the split_response_and_memory method of the Application class with only response and end marker."""
-
-#     async def mock_stream():
-#         content = """
-#         <|response_start|>
-#         This is a response.
-#         <|memory_updates_start|>
-#         []
-#         <|memory_updates_end|>
-#         """
-
-#         yield SimpleNamespace(
-#             message=SimpleNamespace(content=content)
-#         )
-
-#     async def run_test():
-#         results = []
-#         async for item in app.split_response_and_memory(mock_stream()):
-#             results.append(item)
-#         assert any(item["type"] == "response" for item in results)
-#         for item in results:
-#             if item["type"] == "response":
-#                 assert item["content"].strip() == "This is a response."  # since safe_length removes last few characters
-
-#     asyncio.run(run_test())
