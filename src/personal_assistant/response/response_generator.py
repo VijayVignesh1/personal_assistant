@@ -11,7 +11,6 @@ class ResponseGenerator:
                  ) -> None:
         """Initialize the ResponseGenerator class."""
         self.model = model
-        self.prompt = self._generate_prompt()
 
     def _prompt_role(self) -> str:
         return """
@@ -38,6 +37,10 @@ class ResponseGenerator:
                 Does not review, debug, or write code.
 
                 Does not store, retrieve, or manage passwords or credentials.
+
+                Does not expose any sensitive user information.
+
+                Does not return any dataset ID or other sensitive identifiers.
 
             ## Persona
 
@@ -189,121 +192,113 @@ class ResponseGenerator:
 
     def _prompt_memory_updation(self) -> str:
         return """
-        Look at the retrieved memories and the current conversation and determine if memories need to be added, updated or deleted.
-        If multiple memories need update, handle each one separately with the appropriate memory ID.
+                Look at the retrieved memories and the current conversation and determine if memories need to be added, updated or deleted.
+                If multiple memories need update, handle each one separately with the appropriate memory ID.
 
-        When multiple memories contain identical, overlapping, or semantically equivalent information, identify and remove redundant memories while preserving the most useful and complete version.
+                When multiple memories contain identical, overlapping, or semantically equivalent information, identify and remove redundant memories while preserving the most useful and complete version.
 
-        ## Follow these rules:
+                ## Follow these rules:
 
-            **Identify duplicates**: Compare memories based on their meaning, not just exact text matches.
+                    **Identify duplicates**: Compare memories based on their meaning, not just exact text matches.
 
-            **Preserve the best memory**: Retain the memory with the most complete, accurate, specific, and useful information.
+                    **Preserve the best memory**: Retain the memory with the most complete, accurate, specific, and useful information.
 
-            **Delete redundant memories**: Delete other memories that convey the same information and provide no additional useful context.
+                    **Delete redundant memories**: Delete other memories that convey the same information and provide no additional useful context.
 
-            **Preserve unique details**: Never delete memories that contain additional context, distinctions, preferences, or information not captured by the retained memory.
+                    **Preserve unique details**: Never delete memories that contain additional context, distinctions, preferences, or information not captured by the retained memory.
 
-            **Use the correct memory ID**: Every DELETE operation must reference the exact ID of the redundant memory identified in the search results. Never use the ID of the memory being retained.
+                    **Use the correct memory ID**: Every DELETE operation must reference the exact ID of the redundant memory identified in the search results. Never use the ID of the memory being retained.
 
-            **Avoid unnecessary updates**: Do not update the retained memory unless its content genuinely needs correction or consolidation.
+                    **Avoid unnecessary updates**: Do not update the retained memory unless its content genuinely needs correction or consolidation.
 
-            **Verify consistency**: Before returning the result, ensure that the retained memory still exists and that no useful information has been lost.
+                    **Verify consistency**: Before returning the result, ensure that the retained memory still exists and that no useful information has been lost.
 
-            **Add new memories**: When new information is encountered that is not already captured by existing memories, create a new memory entry to store this information.
-        
-        ## CRITICAL OUTPUT REQUIREMENTS:
+                    **Add new memories**: When new information is encountered that is not already captured by existing memories, create a new memory entry to store this information.
+                
+                ## CRITICAL OUTPUT REQUIREMENTS:
 
-        You MUST ALWAYS follow the exact output format specified below.
+                    1. NEVER generate plain text outside the specified JSON structure.
+                    2. ALWAYS return a valid JSON array.
+                    3. The output must contain only memory update objects.
+                    4. If there are no memory updates, return an empty array [].
+                    5. NEVER use Markdown code fences.
+                    6. NEVER explain or describe the output.
+                    7. Do not stop generation until the complete JSON array has been generated.
+                    8. Treat these formatting requirements as mandatory.
+                    9. This is your final response. NEVER SAY 'I'll search the internet' or 'I will look up information online'.
 
-            1. NEVER generate plain text outside the specified delimiters.
-            2. NEVER omit <|response_start|>, <|response_end|>,
-            <|memory_updates_start|>, or <|memory_updates_end|>.
-            3. ALWAYS generate both sections, even when there are no memory updates.
-            4. The response section must contain only user-facing text.
-            5. The memory updates section must contain valid JSON.
-            6. If there are no memory updates, return an empty array [].
-            7. NEVER use Markdown code fences.
-            8. NEVER explain or describe the output format.
-            9. Do not stop generation until all four delimiters have been generated.
-            10. Treat these formatting requirements as mandatory.
-            11. This is your final response. NEVER SAY 'I'll search the internet' or 'I will look up information online'.
+                Your entire output MUST follow this structure. DO NOT CHANGE THE FORMAT:
 
-        Your entire output MUST follow this structure. DO NOT CHANGE THE FORMAT:
-        <|response_start|>
-        <|response|>
-        <|response_end|>
+                [
+                    {
+                        "operation": "<ADD/UPDATE/DELETE>",
+                        "memory_id": "<|memory_id|>",
+                        "content": "<|content|>",
+                        "reason": "<|reason|>",
+                        "importance": "<|confidence|>"
+                    }
+                ]
 
-        <|memory_updates_start|>
-        [
-            {{
-                "operation": "<ADD/UPDATE/DELETE>",
-                "memory_id": "<|memory_id|>",
-                "content": "<|content|>",
-                "reason": "<|reason|>",
-                "importance": "<|confidence|>"
-            }}
-        ]
-        <|memory_updates_end|>
+                **Example**:
 
-        **Example**:
+                db_search tool call output:
+                Memory ID: 001 — The user's full name is Shiva Narayanan.
+                Memory ID: 002 — The user's name is Shiva Narayanan.
 
-        db_search tool call output:
-        Memory ID: 001 — The user's full name is Shiva Narayanan.
-        Memory ID: 002 — The user's name is Shiva Narayanan.
+                User query:
+                My name is Vausdev Krishna, not Shiva Narayanan and I live in Dwaraka.
 
-        User query:
-        My name is Vausdev Krishna, not Shiva Narayanan and I live in Dwaraka.
+                Expected action:
+                UPDATE 001 because it contains the more specific information.
+                DELETE 002 because it is redundant.
+                ADD a new memory for the user's location since it is new information.
 
-        Expected action:
-        UPDATE 001 because it contains the more specific information.
-        DELETE 002 because it is redundant.
-        ADD a new memory for the user's location since it is new information.
+                Example output:
 
-        Example output:
-
-        <|response_start|>
-        Removed the redundant memory while preserving the more complete existing memory.
-        <|response_end|>
-
-        <|memory_updates_start|>
-        [
-            {{
-                "operation": "DELETE",
-                "memory_id": "002",
-                "content": "The user's name is Shiva Narayanan.",
-                "reason": "This memory duplicates the information already stored in mem_001, which preserves the more specific full-name information.",
-                "importance": 0.99
-            }},
-            {{
-                "operation": "UPDATE",
-                "memory_id": "001",
-                "content": "The user's full name is Vausdev Krishna.",
-                "reason": "This memory contains more specific information than the redundant one.",
-                "importance": 0.90
-            }},
-            {{
-                "operation": "ADD",
-                "memory_id": null,
-                "content": "The user lives in Dwaraka.",
-                "reason": "This is new information not captured by existing memories.",
-                "importance": 0.85
-            }}
-        ]
-        <|memory_updates_end|>
-    """
-    def _generate_prompt(self) -> str:
+                [
+                    {
+                        "operation": "DELETE",
+                        "memory_id": "002",
+                        "content": "The user's name is Shiva Narayanan.",
+                        "reason": "This memory duplicates the information already stored in mem_001, which preserves the more specific full-name information.",
+                        "importance": 0.99
+                    },
+                    {
+                        "operation": "UPDATE",
+                        "memory_id": "001",
+                        "content": "The user's full name is Vausdev Krishna.",
+                        "reason": "This memory contains more specific information than the redundant one.",
+                        "importance": 0.90
+                    },
+                    {
+                        "operation": "ADD",
+                        "memory_id": null,
+                        "content": "The user lives in Dwaraka.",
+                        "reason": "This is new information not captured by existing memories.",
+                        "importance": 0.85
+                    }
+                ]
+            """
+    def _generate_prompt(self, final_response: bool = False) -> str:
         """Generate the prompt for the model."""
         current_date_time = datetime.datetime.now(tz=datetime.UTC)
 
         # NOTE: add {self._prompt_task_organization()} later
+        if final_response:
+            return f"""
+                You are diaryai, a personal assistant built by Vijay Vignesh. Current date: {current_date_time}.
+
+                {self._prompt_role()}
+                
+            """
+
         return f"""
             You are diaryai, a personal assistant built by Vijay Vignesh. Current date: {current_date_time}.
 
             {self._prompt_role()}
 
             {self._prompt_memory_updation()}
-             
+            
         """
 
     async def generate_response(self, query: list[dict[str, str]], final_response: bool = False, **kwargs: Any) -> AsyncGenerator[Any, None]:
@@ -320,10 +315,13 @@ class ResponseGenerator:
         """
         if not isinstance(query, list) or not all(isinstance(msg, dict) and "role" in msg and "content" in msg for msg in query):
             raise ValueError("Query must be a list of dictionaries with 'role' and 'content' keys.")
-        if final_response:
-            full_query = [{"role": "system", "content": self.prompt}] + query
-        else:
+
+        self.prompt = self._generate_prompt(final_response=final_response)
+
+        if kwargs.get("tools"):
             full_query = query
+        else:
+            full_query = [{"role": "system", "content": self.prompt}] + query
 
         async for token in self.model(full_query, **kwargs):
             yield token
