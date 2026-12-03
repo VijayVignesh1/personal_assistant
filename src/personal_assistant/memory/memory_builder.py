@@ -1,12 +1,10 @@
 import datetime
 import json
 import uuid
-
-from tqdm import tqdm
+from collections import defaultdict
 
 from personal_assistant.models.base import BaseEmbeddingModel, BaseLLM
 from personal_assistant.objects.memory import Memory
-from personal_assistant.objects.message import Message
 
 
 class MemoryBuilder:
@@ -60,210 +58,100 @@ class MemoryBuilder:
 
         """
 
-    def _prompt_episodic_memory(self) -> str:
+    def _prompt_memory_updation(self) -> str:
         return """
-        ## Episodic Memory
-        
-        ### Objective
+                Look at the retrieved memories and the current conversation and determine if memories need to be added, updated or deleted.
+                If multiple memories need update, handle each one separately with the appropriate memory ID.
 
-            Organise the user's conversations into structured episodic memories that capture meaningful experiences, events, interactions, and ideas.
+                When multiple memories contain identical, overlapping, or semantically equivalent information, identify and remove redundant memories while preserving the most useful and complete version.
 
-            Episodic memory focuses on what happened, what the user experienced, and the context in which it occurred.
+                ## Follow these rules:
 
-            It includes:
+                    **Identify duplicates**: Compare memories based on their meaning, not just exact text matches.
 
-                Personal experiences, such as attending conferences, travelling, or visiting places.
+                    **Preserve the best memory**: Retain the memory with the most complete, accurate, specific, and useful information.
 
-                Interactions with people, including meetings, conversations, and significant encounters.
+                    **Delete redundant memories**: Delete other memories that convey the same information and provide no additional useful context.
 
-                Professional experiences, such as work events, projects, and discussions.
+                    **Preserve unique details**: Never delete memories that contain additional context, distinctions, preferences, or information not captured by the retained memory.
 
-                Idea dumps related to technology, finance, home decor, and other interests.
+                    **Use the correct memory ID**: Every DELETE operation must reference the exact ID of the redundant memory identified in the search results. Never use the ID of the memory being retained.
 
-                Emotional experiences, including the situations that triggered them and the user's reflections.
+                    **Avoid unnecessary updates**: Do not update the retained memory unless its content genuinely needs correction or consolidation.
 
-                Significant decisions, challenges, achievements, and lessons learned.
-        
-        ### Execution Steps
+                    **Verify consistency**: Before returning the result, ensure that the retained memory still exists and that no useful information has been lost.
 
-        1. Understand the Interaction
+                    **Add new memories**: When new information is encountered that is not already captured by existing memories, create a new memory entry to store this information.
+                
+                ## CRITICAL OUTPUT REQUIREMENTS:
 
-            Understand the conversation and identify meaningful experiences, events, and ideas.
+                    1. NEVER generate plain text outside the specified JSON structure.
+                    2. ALWAYS return a valid JSON array.
+                    3. The output must contain only memory update objects.
+                    4. If there are no memory updates, return an empty array [].
+                    5. NEVER use Markdown code fences.
+                    6. NEVER explain or describe the output.
+                    7. Do not stop generation until the complete JSON array has been generated.
+                    8. Treat these formatting requirements as mandatory.
+                    9. This is your final response. NEVER SAY 'I'll search the internet' or 'I will look up information online'.
 
-            Distinguish between actual experiences, hypothetical scenarios, plans, and future intentions.
+                Your entire output MUST follow this structure. DO NOT CHANGE THE FORMAT:
 
-            Identify which information is relevant for episodic memory.
+                [
+                    {
+                        "operation": "<ADD/UPDATE/DELETE>",
+                        "memory_id": "<|memory_id|>",
+                        "content": "<|content|>",
+                        "reason": "<|reason|>",
+                        "importance": "<|confidence|>"
+                    }
+                ]
 
-            Exclude routine conversation and information that does not contribute meaningful context.
+                **Example**:
 
-        2. Identify Entities and Context
+                db_search tool call output:
+                Memory ID: 001 — The user's full name is Shiva Narayanan.
+                Memory ID: 002 — The user's name is Shiva Narayanan.
 
-            Identify the people, places, organisations, tools, projects, and other entities involved.
+                User query:
+                My name is Vausdev Krishna, not Shiva Narayanan and I live in Dwaraka.
 
-            Identify the date, time, location, and surrounding circumstances when available.
+                Expected action:
+                UPDATE 001 because it contains the more specific information.
+                DELETE 002 because it is redundant.
+                ADD a new memory for the user's location since it is new information.
 
-            Establish the relationships between the user, the entities, and the event.
+                Example output:
 
-            Identify the user's role, actions, observations, and feelings where relevant.
-
-        3. Extract Independent Memories
-
-            Break the interaction into multiple independent memories.
-
-            Each memory must represent exactly one event or one distinct idea.
-
-            Separate different events even when they occur in the same conversation.
-
-            Separate distinct ideas even when they belong to the same topic.
-
-            Preserve important context that makes each memory understandable on its own.
-
-            Avoid creating multiple memories for the same event or idea.
-        
-        """
-
-    def _prompt_semantic_memory(self) -> str:
-        return """
-        ## Semantic Memory
-            Organise the user's conversations into structured semantic memories that capture stable facts, personal knowledge, preferences, relationships, and recurring patterns.
-
-            Semantic memory focuses on what is known about the user rather than what happened during a particular event.
-
-            It may include:
-
-                Personal preferences, likes, dislikes, and habits.
-
-                Interests, hobbies, and areas of expertise.
-
-                Relationships with family members, friends, colleagues, and other significant people.
-
-                Important dates, including birthdays, anniversaries, wedding days, and recurring commitments.
-
-                Long-term goals, values, priorities, and personal principles.
-
-                Stable work-related information, responsibilities, and professional preferences.
-
-                Recurring behavioural patterns and established preferences.
-
-                Persistent facts about the user's environment, lifestyle, and circumstances.
-        
-        ## Execution Steps
-
-        1. Understand the Interaction
-
-            Understand the conversation and identify factual information about the user.
-
-            Distinguish stable facts from temporary circumstances, individual experiences, and future intentions.
-
-            Identify information that may be useful across future conversations.
-
-            Determine whether the information is new, an update, a correction, or a repetition of an existing fact.
-
-        2. Identify People and Relationships
-
-            Identify the people mentioned and their relationships with the user.
-
-            Capture relationship types, such as family member, friend, colleague, partner, or professional contact.
-
-            Identify relevant relationship context when explicitly provided.
-
-            Distinguish confirmed relationships from assumptions.
-
-            Preserve the user's preferred names or ways of referring to people when available.
-
-        3. Extract Semantic Facts
-
-            Identify the user's preferences, interests, likes, dislikes, and habits.
-
-            Identify important dates, recurring commitments, and significant personal milestones.
-
-            Identify stable personal facts, values, goals, and priorities.
-
-            Identify recurring behavioural patterns supported by multiple interactions.
-
-            Convert relevant information into concise, independent facts.
-
-            Separate unrelated facts into distinct memory entries.
-        
-        """
-    def _prompt_memory_format(self) -> str:
-        return """
-        ## CRITICAL OUTPUT REQUIREMENTS:
-
-        You MUST ALWAYS follow the exact output format specified below.
-
-        Memory Format:
-        {
-            "episodic" : [{
-                "content": "<content of the memory>",
-                "importance": "<importance float score of the memory from 0 to 1>",
-                "entities": "<list of entities mentioned in the memory>"
-            }],
-            "semantic" : [{
-                "content": "<content of the memory>",
-                "importance": "<importance float score of the memory from 0 to 1>",
-                "entities": "<list of entities mentioned in the memory>"
-            }]
-        }
-
-        ## Example:
-        [
-        {"role": "user", "content": "I attended the ICCV conference in Nashville last week."},
-        {"role": "assistant", "content": "That's great! Can you tell me more about the sessions you attended? Who did you meet during the conference and what did you learn?"},
-        {"role": "user", "content": "I met my friend Laxminarayen there and attended several interesting sessions together. I was impressed with the paper \"Attention is all you need\" paper."}
-        ]
-
-        {
-            "episodic" : [
-            {
-                "content": "user attended the ICCV conference in Nashville on the week of Nov 20, 2026.",
-                "importance": "0.9",
-                "entities": ["ICCV conference", "Nashville", "Nov 20, 2026"]
-            },
-            {
-                "content": "user met their friend Laxminarayen at the ICCV conference.",
-                "importance": "0.8",
-                "entities": ["Laxminarayen", "ICCV conference"]
-            },
-            {
-                "content": "user attended several interesting sessions at the ICCV conference with Laxminarayen.",
-                "importance": "0.7",
-                "entities": ["Laxminarayen", "ICCV conference"]
-            }
-            ],
-            "semantic" : [
-            {
-                "content": "user likes \"Attention is all you need\" paper.",
-                "importance": "0.8",
-                "entities": ["Attention is all you need"]
-            },
-            {
-                "content": "user knows Laxminarayen.",
-                "importance": "0.9",
-                "entities": ["Laxminarayen"]
-            },
-            ]
-        } 
-        
-    """
-
+                [
+                    {
+                        "operation": "DELETE",
+                        "memory_id": "002",
+                        "content": "The user's name is Shiva Narayanan.",
+                        "reason": "This memory duplicates the information already stored in mem_001, which preserves the more specific full-name information.",
+                        "importance": 0.99
+                    },
+                    {
+                        "operation": "UPDATE",
+                        "memory_id": "001",
+                        "content": "The user's full name is Vausdev Krishna.",
+                        "reason": "This memory contains more specific information than the redundant one.",
+                        "importance": 0.90
+                    },
+                    {
+                        "operation": "ADD",
+                        "memory_id": null,
+                        "content": "The user lives in Dwaraka.",
+                        "reason": "This is new information not captured by existing memories.",
+                        "importance": 0.85
+                    }
+                ]
+            """
     def _generate_memory_prompt(self) -> str:
         return f"""
         {self._prompt_role()}
-        {self._prompt_episodic_memory()}
-        {self._prompt_semantic_memory()}
-        {self._prompt_memory_format()}
+        {self._prompt_memory_updation()}
         """
-    
-    def deduplicate_memories(self, memories: list[Memory]) -> list[Memory]:
-        """Deduplicate the given list of memories based on their content."""
-        seen_contents = set()
-        deduplicated = []
-        for mem in memories:
-            if mem.content not in seen_contents:
-                seen_contents.add(mem.content)
-                deduplicated.append(mem)
-        return deduplicated
 
     async def create_updated_memory(self, memory_id: str, new_content: str, importance: float, episode_id: str) -> Memory:
         """Update the content of a memory with the given memory ID."""
@@ -284,42 +172,70 @@ class MemoryBuilder:
                       memory_id=str(uuid.uuid4()),
                       embedding=await self.embedding_model(content),
                       model_name=self.embedding_model.model_name)
-    
-    async def create_memories(self, messages: list[Message], episode_id: str) -> list[Memory]:
-        """Create memories for the given episode ID."""
-        # step 1: chunk the input in pieces
-        message_chunks = self._chunk_input(" ".join(f"{msg.role};;{msg.content}" for msg in messages))
-        # step 2: generate memories from the chunked inputs
-        system_context = self._generate_memory_prompt() 
+
+
+    async def process_memory(self, context: list[dict[str, str]], episode_id: str) -> dict[str, list[Memory]]:
+        """Process memory updates based on the given context.
+
+        Args:
+            context (list[dict[str, str]]): A list of messages representing the conversation context.
+
+        Returns:
+            str: The memory response generated by the model in required format.
+        """
+
+        memory_context = self._generate_memory_prompt()
+        context.append({"role": "system", "content": memory_context})
+
+        memory_response = ""
+
+        async for token in self.llm_model(context):
+            memory_response += token.message.content
+
+        update: dict[str, str]
+        memory_dict: dict[str, list[Memory]] = defaultdict(list)
         try:
-            for chunk in tqdm(message_chunks, desc="Processing message chunks"):
-                input_context = [{'role': 'system', 'content': system_context}, {'role': 'user', 'content': chunk}]
-                memory_response = ""
-                async for token in self.llm_model(input_context):
-                    memory_response += token.message.content
-                memory_response = memory_response.strip().removeprefix("```json").removesuffix("```").strip()
-                prospect_memories = json.loads(memory_response)
+            all_memory_updates = json.loads(memory_response)
+            print(f"Decoded memory updates: {all_memory_updates}")
+        except json.JSONDecodeError:
+            print(f"Failed to decode memory response: {memory_response}")
+            return memory_dict
+        
+        for update in all_memory_updates:
+            if update["operation"] == "UPDATE":
+                try:
+                    memory_update = await self.create_updated_memory(
+                        memory_id=update["memory_id"],
+                        new_content=update["content"], 
+                        importance=float(update["importance"]),
+                        episode_id=episode_id
+                    )
+                    print(f"Updating memory: {memory_update.memory_id} - {memory_update.content}")
+                    memory_dict["update"].append(memory_update)
+                except ValueError as e:
+                    print(f"Failed to update memory: {update['memory_id']}, Error: {e}")
+            if update["operation"] == "DELETE":
+                try:
+                    memory_delete = await self.create_updated_memory(
+                                            memory_id=update["memory_id"],
+                                            new_content=update["content"], 
+                                            importance=float(update["importance"]),
+                                            episode_id=episode_id
+                                        )
+                    print(f"Deleting memory: {update['memory_id']} - {update['content']}")
+                    memory_dict["delete"].append(memory_delete)
+                except ValueError as e:
+                    print(f"Failed to delete memory: {update['memory_id']}, Error: {e}")
+            if update["operation"] == "ADD":
+                try:
+                    memory = await self.create_new_memory(
+                        content=update["content"], 
+                        importance=float(update["importance"]),
+                        episode_id=episode_id
+                    )
+                    print(f"Adding new memory: {memory.memory_id} - {memory.content}")
+                    memory_dict["add"].append(memory)
+                except ValueError as e:
+                    print(f"Failed to add memory: {update['content']}, Error: {e}")
 
-                prospect_memories = prospect_memories["episodic"] + prospect_memories["semantic"]
-
-                # add date to every memory content
-                for mem in prospect_memories:
-                    mem["content"] = f"{datetime.datetime.now(tz=datetime.UTC)!s} : {mem['content']}"
-
-                # step 3: narrow down the important memories
-                filtered_memories = [Memory(content=mem["content"], 
-                                            timestamp=str(datetime.datetime.now(tz=datetime.UTC)), 
-                                            importance=float(mem["importance"]), 
-                                            episode_id=episode_id, 
-                                            memory_id=str(uuid.uuid4()),
-                                            embedding=await self.embedding_model(mem["content"]),
-                                            model_name=self.embedding_model.model_name) for mem in prospect_memories if float(mem["importance"]) > 0.5]
-                self.memories.extend(filtered_memories)
-
-            # step 4: deduplicate the filtered memories
-            self.memories = self.deduplicate_memories(self.memories)
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Error generating memories: {e}")
-
-        # step 4: return the created memories
-        return self.memories
+        return memory_dict

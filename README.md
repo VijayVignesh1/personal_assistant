@@ -30,7 +30,7 @@ A privacy-focused personal AI assistant with long-term memory, semantic retrieva
 
 ## ✨ Features
 
-🧠 Persistent Memory — Remembers what matters across sessions, continuously updating and managing context for a truly personalized experience.
+🧠 Persistent Memory — Remembers what matters across sessions, continuously adding new memories, updating existing information, and deleting redundant or outdated memories to keep knowledge accurate, relevant, and up to date.
 
 🔒 Local Execution — Runs locally, keeping your data private, secure, and firmly under your control.
 
