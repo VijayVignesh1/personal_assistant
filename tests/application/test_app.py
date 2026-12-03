@@ -67,7 +67,7 @@ async def test_process_memory_background(app):
 
     app.memory_builder.process_memory = AsyncMock(return_value={
         "update": [Memory(content="Updated content", timestamp="2024-06-01T00:00:00Z", importance=0.9, episode_id="test_episode", memory_id="001", embedding=[], model_name="test_model")],
-        "delete": ["002"],
+        "delete": [Memory(content="To be deleted", timestamp="2024-06-01T00:00:00Z", importance=0.7, episode_id="test_episode", memory_id="002", embedding=[], model_name="test_model")],
         "add": [Memory(content="New content", timestamp="2024-06-01T00:00:00Z", importance=0.8, episode_id="test_episode", memory_id="003", embedding=[], model_name="test_model")]
     })
 

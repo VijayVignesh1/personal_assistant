@@ -33,13 +33,13 @@ This section provides a high-level overview of the project's directory and file 
 ```
 [User] <--> [Frontend] <--> [Application] <--> [Database]
                                         |
-                                        + <--> [LLM Tool Call] <--->  [Retrieval]  <---> [Database]  
+                                        + <--> [LLM Tool Call] <--->  [Retrieval]  <---> [Memories]  
                                         |   
                                         + <--> [LLM Tool Call] <--->  [Web Search]  <---> [Searcxng]                     
                                         |
                                         + <--> [Response]   <---> [LLM Model]   
                                         |
-                                        + <--> [Memory]  <---> [Database] 
+                                        + <--> [Memory]
 
                     
 
@@ -67,7 +67,7 @@ Description: Handles persistent data storage and retrieval. It is the only compo
 
 ### 3.4. Memory
 
-Description: Handles extraction and creation of long-term memories from conversation episodes, including memory selection and preparation for persistence.
+Description: Handles extraction and creation of long-term memories from conversation episodes, including memory addition, memory updation and memory deleteion.
 
 
 ### 3.5. Retrieval
@@ -124,4 +124,4 @@ Repository URL: [Personal Assistant Repo](https://github.com/VijayVignesh1/perso
 
 Primary Contact/Team: Vijay Vignesh Prasad Rao
 
-Date of Last Update: 2026-11-12
+Date of Last Update: 2026-12-03
