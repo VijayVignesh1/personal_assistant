@@ -28,7 +28,7 @@ def detect_system_profile() -> SystemProfile:
 
 def main() -> None:
     system_profile = detect_system_profile()
-    print(system_profile)
+    print("System Profile:", system_profile)
 
 if __name__ == "__main__":
     main()

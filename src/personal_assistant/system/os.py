@@ -17,9 +17,9 @@ def main() -> None:
     os = detect_os()
     os_ver = detect_os_version()
     os_arch = detect_os_architecture()
-    print(os)
-    print(os_ver)
-    print(os_arch)
+    print("OS:", os)
+    print("OS Version:", os_ver)
+    print("OS Architecture:", os_arch)
 
 
 if __name__ == "__main__":

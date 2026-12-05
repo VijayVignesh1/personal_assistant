@@ -3,6 +3,7 @@ import json
 import uuid
 from collections import defaultdict
 
+from personal_assistant.logging_config import setup_logger
 from personal_assistant.models.base import BaseEmbeddingModel, BaseLLM
 from personal_assistant.objects.memory import Memory
 
@@ -15,6 +16,7 @@ class MemoryBuilder:
         self.llm_model = llm_model
         self.embedding_model = embedding_model
         self.token_size = 8192
+        self.logger = setup_logger()
 
     def _chunk_input(self, combined_message: str) -> list[str]:
         """Chunk the input message into smaller parts based on the specified token size.
@@ -196,9 +198,9 @@ class MemoryBuilder:
         memory_dict: dict[str, list[Memory]] = defaultdict(list)
         try:
             all_memory_updates = json.loads(memory_response)
-            print(f"Decoded memory updates: {all_memory_updates}")
+            self.logger.info("Decoded memory updates: %s", all_memory_updates)
         except json.JSONDecodeError:
-            print(f"Failed to decode memory response: {memory_response}")
+            self.logger.error("Failed to decode memory response: %s", memory_response)
             return memory_dict
         
         for update in all_memory_updates:
@@ -210,10 +212,10 @@ class MemoryBuilder:
                         importance=float(update["importance"]),
                         episode_id=episode_id
                     )
-                    print(f"Updating memory: {memory_update.memory_id} - {memory_update.content}")
+                    self.logger.info("Updating memory: %s - %s", memory_update.memory_id, memory_update.content)
                     memory_dict["update"].append(memory_update)
                 except ValueError as e:
-                    print(f"Failed to update memory: {update['memory_id']}, Error: {e}")
+                    self.logger.error("Failed to update memory: %s, Error: %s", update['memory_id'], e)
             if update["operation"] == "DELETE":
                 try:
                     memory_delete = await self.create_updated_memory(
@@ -222,10 +224,10 @@ class MemoryBuilder:
                                             importance=float(update["importance"]),
                                             episode_id=episode_id
                                         )
-                    print(f"Deleting memory: {update['memory_id']} - {update['content']}")
+                    self.logger.info("Deleting memory: %s - %s", update['memory_id'], update['content'])
                     memory_dict["delete"].append(memory_delete)
                 except ValueError as e:
-                    print(f"Failed to delete memory: {update['memory_id']}, Error: {e}")
+                    self.logger.error("Failed to delete memory: %s, Error: %s", update['memory_id'], e)
             if update["operation"] == "ADD":
                 try:
                     memory = await self.create_new_memory(
@@ -233,9 +235,9 @@ class MemoryBuilder:
                         importance=float(update["importance"]),
                         episode_id=episode_id
                     )
-                    print(f"Adding new memory: {memory.memory_id} - {memory.content}")
+                    self.logger.info("Adding new memory: %s - %s", memory.memory_id, memory.content)
                     memory_dict["add"].append(memory)
                 except ValueError as e:
-                    print(f"Failed to add memory: {update['content']}, Error: {e}")
+                    self.logger.error("Failed to add memory: %s, Error: %s", update['content'], e)
 
         return memory_dict

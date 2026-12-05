@@ -20,7 +20,7 @@ def get_cpu_info() -> CPUInfo:
     
 def main() -> None:
     cpu_info = get_cpu_info()
-    print(cpu_info)
+    print("CPU Info:", cpu_info)
 
 
 if __name__ == "__main__":

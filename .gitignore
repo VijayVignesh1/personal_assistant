@@ -42,3 +42,6 @@ mlruns/
 # ignore evals json files
 tests/evals/conversation/*.json
 tests/evals/retrieval/*.json
+
+# Log files
+*.log

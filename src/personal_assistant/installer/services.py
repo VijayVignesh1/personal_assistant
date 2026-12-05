@@ -7,6 +7,10 @@ from pathlib import Path
 
 import yaml
 
+from personal_assistant.logging_config import setup_logger
+
+logger = setup_logger()
+
 SEARXNG_CONTAINER = "searxng"
 SEARXNG_IMAGE = "searxng/searxng:latest"
 SEARXNG_PORT = 8080
@@ -48,8 +52,8 @@ def configure_searxng() -> None:
             sort_keys=False
         )
 
-    print("SearXNG configuration updated.")
-    print("JSON API enabled.")
+    logger.info("SearXNG configuration updated.")
+    logger.info("JSON API enabled.")
 
 
 def ensure_docker_installed() -> None:
@@ -59,7 +63,7 @@ def ensure_docker_installed() -> None:
 
     if not shutil.which("docker"):
 
-        print("Docker not found. Installing...")
+        logger.info("Docker not found. Installing...")
 
         if system == "darwin":
 
@@ -119,7 +123,7 @@ def ensure_docker_installed() -> None:
         )
 
         if result.returncode == 0:
-            print("Docker is ready!")
+            logger.info("Docker is ready!")
             return
 
         time.sleep(2)
@@ -179,7 +183,7 @@ def install_searxng() -> None:
         )
 
         if running.stdout.strip():
-            print("SearXNG is already running. Restarting...")
+            logger.info("SearXNG is already running. Restarting...")
 
             subprocess.run(
                 ["docker", "restart", SEARXNG_CONTAINER],
@@ -187,7 +191,7 @@ def install_searxng() -> None:
             )
 
         else:
-            print("Starting existing SearXNG container...")
+            logger.info("Starting existing SearXNG container...")
 
             subprocess.run(
                 ["docker", "start", SEARXNG_CONTAINER],
@@ -195,7 +199,7 @@ def install_searxng() -> None:
             )
 
     else:
-        print("Creating SearXNG container...")
+        logger.info("Creating SearXNG container...")
 
         subprocess.run(
             [
@@ -211,8 +215,8 @@ def install_searxng() -> None:
             check=True,
         )
 
-    print("SearXNG is ready!")
-    print(f"URL: http://localhost:{SEARXNG_PORT}")
+    logger.info("SearXNG is ready!")
+    logger.info("URL: http://localhost:%s", SEARXNG_PORT)
 
-    print("SearXNG installed successfully!")
-    print(f"URL: http://localhost:{SEARXNG_PORT}")
+    logger.info("SearXNG installed successfully!")
+    logger.info("URL: http://localhost:%s", SEARXNG_PORT)

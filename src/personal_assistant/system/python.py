@@ -88,4 +88,4 @@ def find_python_versions() -> list[dict[str, str]]:
 
 
 if __name__ == "__main__":
-    print(find_python_versions())
+    print("Python Versions:", find_python_versions())

@@ -14,8 +14,8 @@ def get_disk_info() -> DiskInfo:
 def main() -> None:
     memory_info = get_memory_info()
     disk_info = get_disk_info()
-    print(memory_info)
-    print(disk_info)
+    print("Memory Info:", memory_info)
+    print("Disk Info:", disk_info)
 
 if __name__ == "__main__":
     main()
