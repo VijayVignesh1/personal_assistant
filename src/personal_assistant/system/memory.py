@@ -1,7 +1,9 @@
 import psutil
 
+from personal_assistant.logging_config import setup_logger
 from personal_assistant.system.schema import DiskInfo, MemoryInfo
 
+logger = setup_logger()
 
 def get_memory_info() -> MemoryInfo:
     mem = psutil.virtual_memory()
@@ -14,8 +16,8 @@ def get_disk_info() -> DiskInfo:
 def main() -> None:
     memory_info = get_memory_info()
     disk_info = get_disk_info()
-    print(memory_info)
-    print(disk_info)
+    logger.info("Memory Info: %s", memory_info)
+    logger.info("Disk Info: %s", disk_info)
 
 if __name__ == "__main__":
     main()

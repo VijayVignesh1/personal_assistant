@@ -1,9 +1,11 @@
 import cpuinfo
 import psutil
 
+from personal_assistant.logging_config import setup_logger
 from personal_assistant.system.schema import CPUInfo
 
-
+logger = setup_logger()
+    
 def get_cpu_info() -> CPUInfo:
     cpu_name = cpuinfo.get_cpu_info().get("brand_raw", "Unknown CPU")
     cpu_cores = psutil.cpu_count(logical=False)
@@ -20,7 +22,7 @@ def get_cpu_info() -> CPUInfo:
     
 def main() -> None:
     cpu_info = get_cpu_info()
-    print(cpu_info)
+    logger.info("CPU Info: %s", cpu_info)
 
 
 if __name__ == "__main__":

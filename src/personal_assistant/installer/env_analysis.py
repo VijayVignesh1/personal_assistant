@@ -1,7 +1,9 @@
 
 from personal_assistant.installer.schema import EnvironmentReport
+from personal_assistant.logging_config import setup_logger
 from personal_assistant.system.schema import SystemProfile
 
+logger = setup_logger()
 MINIMUM_RAM = "8 GB"
 RECOMMENDED_RAM = "16 GB"
 
@@ -46,13 +48,13 @@ if __name__ == "__main__":
 
     report = analyze_environment(profile)
     if not report.supported:
-        print("Environment not supported:")
+        logger.error("Environment not supported:")
         for error in report.errors:
-            print(f"  - {error}")
+            logger.error(f"  - {error}")
         for warning in report.warnings:
-            print(f"  - {warning}")
+            logger.warning(f"  - {warning}")
         sys.exit(1)
     else:
-        print("Environment is supported")
+        logger.info("Environment is supported")
         for warning in report.warnings:
-            print(f"  - {warning}")
+            logger.warning(f"  - {warning}")

@@ -3,13 +3,15 @@ from copy import deepcopy
 import requests
 import tiktoken
 import trafilatura
+from trafilatura.settings import DEFAULT_CONFIG
 
+from personal_assistant.logging_config import setup_logger
+
+logger = setup_logger()
 SEARXNG_URL = "http://localhost:8080"
 
 MAX_TOKENS = 1024
 MAX_RESULTS = 5
-
-from trafilatura.settings import DEFAULT_CONFIG
 
 config = deepcopy(DEFAULT_CONFIG)
 config["DEFAULT"]["DOWNLOAD_TIMEOUT"] = "10"
@@ -90,7 +92,7 @@ def web_search(query: str) -> str:
             # 4. Append the output
             search_results_text += content + "\n"
         except (requests.exceptions.RequestException, TimeoutError) as e:
-            print(f"Fetching error for {url}: {e}")
+            logger.error("Fetching error for %s: %s", url, e)
             continue
 
     return search_results_text
@@ -118,4 +120,4 @@ if __name__ == "__main__":
     query = "What's today's NYC weather?"
     results = web_search(query)
     for result in results:
-        print(result)
+        logger.info(result)

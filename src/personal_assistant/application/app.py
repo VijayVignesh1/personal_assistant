@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from personal_assistant.db.db import Database
+from personal_assistant.logging_config import setup_logger
 from personal_assistant.memory.memory_builder import MemoryBuilder
 from personal_assistant.models.causalLM import causalLM
 from personal_assistant.models.embeddingModel import embeddingModel
@@ -18,6 +19,8 @@ from personal_assistant.response.response_generator import ResponseGenerator
 from personal_assistant.retriever.retrieval import RetrievalMethod
 from personal_assistant.tools.db_search import db_search
 from personal_assistant.tools.web_search import web_search, web_search_tool  # noqa: F401
+
+logger = setup_logger()
 
 DATA_DIR = Path.home() / ".local" / "share" / "diary.AI"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -67,7 +70,7 @@ class Application:
             self.db.save_memory(memory_dict.get("add", []))
 
         except ValueError as e:
-            print(f"Error processing memory updates: {e}")
+            logger.error(f"Error processing memory updates: {e}")
             
     async def generate_response(self, query: str) -> AsyncGenerator[str, None]:
         """Generate a response based on the given query."""
@@ -91,7 +94,8 @@ class Application:
         for _ in range(3):
             async for chunk in self.response_generator.generate_response([context[-1]], tools=self.tools, think=False):
                 if chunk.message.tool_calls:
-                    for tool in chunk.message.tool_calls:        
+                    for tool in chunk.message.tool_calls:    
+                        logger.debug(f"Calling tool function: {tool.function.name} with arguments: {tool.function.arguments}")
                         func: ToolFunction = globals()[tool.function.name]
                         # Execute the function
                         result = func(**tool.function.arguments)
@@ -113,7 +117,8 @@ class Application:
         else:
             result = func(query=query)
         tools_result += f"Tool: db_search, Arguments: {{'query': query}}, Result: {result}\n"
-        print(f"Tools result: {tools_result}")
+        logger.debug(f"Tools result: {tools_result}")
+
         context.append({'role': 'user', 'content': tools_result})
         context.append({'role': 'user', 'content': last_messages[-1].content})
 
@@ -144,7 +149,7 @@ class Application:
 
     async def close_episode(self) -> None:
         """Ensure the episode is ended when closing the episode and create memories."""
-        print(f"Closing episode {self.episode_id} at {datetime.datetime.now(tz=datetime.UTC)!s}")
+        logger.info(f"Closing episode {self.episode_id} at {datetime.datetime.now(tz=datetime.UTC)!s}")
         self.ended_at = str(datetime.datetime.now(tz=datetime.UTC))
         self.db.close_episode(self.episode_id)
 

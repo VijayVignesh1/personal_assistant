@@ -6,8 +6,10 @@ import shutil
 import subprocess
 from typing import Any
 
+from personal_assistant.logging_config import setup_logger
 from personal_assistant.system.schema import GPUInfo, GPUVendor
 
+logger = setup_logger()
 
 def _get_nvidia_smi() -> list[dict[str, Any]]:
   """Queries nvidia-smi on Linux for exact NVIDIA VRAM and driver version."""
@@ -32,7 +34,7 @@ def _get_nvidia_smi() -> list[dict[str, Any]]:
         })
     return results
   except subprocess.CalledProcessError as e: 
-    print(f"Error querying nvidia-smi: {e}")
+    logger.error("Error querying nvidia-smi: %s", e)
     return []
 
 
@@ -91,7 +93,7 @@ def _get_linux_gpus() -> tuple[GPUInfo,...]:
         if len(parts) >= 6:
           name = parts[5]
       except subprocess.CalledProcessError as e:
-        print(f"Error querying lspci for slot {slot}: {e}")
+        logger.error("Error querying lspci for slot %s: %s", slot, e)
 
     total_gb: float | None = None
     avail_gb: float | None = None
@@ -178,4 +180,4 @@ def get_gpus() -> tuple[GPUInfo,...]:
 
 if __name__ == "__main__":
   for gpu in get_gpus():
-    print(gpu)
+    logger.info("GPU Info: %s", gpu)
