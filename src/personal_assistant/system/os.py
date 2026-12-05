@@ -1,9 +1,7 @@
 import platform
 
-from personal_assistant.logging_config import setup_logger
 from personal_assistant.system.schema import OperatingSystem
 
-logger = setup_logger()
 
 def detect_os() -> OperatingSystem:
     os_name = platform.system()
@@ -19,9 +17,9 @@ def main() -> None:
     os = detect_os()
     os_ver = detect_os_version()
     os_arch = detect_os_architecture()
-    logger.info("OS: %s", os)
-    logger.info("OS Version: %s", os_ver)
-    logger.info("OS Architecture: %s", os_arch)
+    print("OS:", os)
+    print("OS Version:", os_ver)
+    print("OS Architecture:", os_arch)
 
 
 if __name__ == "__main__":

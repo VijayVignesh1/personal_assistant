@@ -7,7 +7,6 @@ from trafilatura.settings import DEFAULT_CONFIG
 
 from personal_assistant.logging_config import setup_logger
 
-logger = setup_logger()
 SEARXNG_URL = "http://localhost:8080"
 
 MAX_TOKENS = 1024
@@ -25,6 +24,8 @@ def count_tokens(text: str) -> int:
 
 def web_search(query: str) -> str:
 
+    logger = setup_logger()
+    
     # 1. Search using SearXNG
     response = requests.get(
         f"{SEARXNG_URL}/search",
@@ -120,4 +121,4 @@ if __name__ == "__main__":
     query = "What's today's NYC weather?"
     results = web_search(query)
     for result in results:
-        logger.info(result)
+        print(result)

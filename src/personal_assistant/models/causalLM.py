@@ -16,7 +16,6 @@ from personal_assistant.logging_config import setup_logger
 from personal_assistant.models.base import BaseLLM
 from personal_assistant.models.system_monitor import SystemMonitor
 
-logger = setup_logger()
 
 class causalLM(BaseLLM):
     def __init__(self, model_name: str = "HuggingFaceTB/SmolLM2-135M-Instruct", 
@@ -25,27 +24,29 @@ class causalLM(BaseLLM):
         self.ollama = None
         self.model = None
         self.model_name = model_name
+        self.logger = setup_logger()
+
         try:
             self.device = "cuda" if torch.cuda.is_available() else "cpu"
             if self.device == "cpu":
-                logger.warning("Running on CPU, performance may be slower.")
+                self.logger.warning("Running on CPU, performance may be slower.")
             self.tokenizer = AutoTokenizer.from_pretrained(model_name)
             self.model = AutoModelForCausalLM.from_pretrained(model_name).to(self.device)  # type: ignore[arg-type]
             
         except OSError as e:
-            logger.error("Failed to initialize the model: %s", e)
+            self.logger.error("Failed to initialize the model: %s", e)
 
         if self.model is None:
             try:
                 models = ollama.list()
                 available = [m.model for m in models.models]
                 if self.model_name not in available:
-                    logger.info("Model '%s' is not available. Downloading the model", self.model_name)
+                    self.logger.info("Model '%s' is not available. Downloading the model", self.model_name)
                     ollama.pull(model=self.model_name)
-                    logger.info("Model '%s' downloaded successfully.", self.model_name)
+                    self.logger.info("Model '%s' downloaded successfully.", self.model_name)
                 self.ollama = "ollama"
             except ResponseError as e:
-                logger.error("Failed to initialize Ollama model: %s", e)
+                self.logger.error("Failed to initialize Ollama model: %s", e)
 
         if self.model is None and self.ollama is None:
             raise RuntimeError("Failed to initialize both HuggingFace and Ollama models. Give a valid model name.")
@@ -321,7 +322,7 @@ async def main() -> None:
         }
        
 
-    # Log the results as a table
+    # Print the results as a table
     table = []
     for result in results.values():
         for model_name, model_result in result.items():
@@ -331,7 +332,7 @@ async def main() -> None:
 
     headers = ["Model"] + list(next(iter(results.values()))["huggingface"].keys())
     
-    logger.info("\n%s", tabulate(table, headers=headers, tablefmt="github"))
+    print(tabulate(table, headers=headers, tablefmt="github"))
 
 
 if __name__ == "__main__":

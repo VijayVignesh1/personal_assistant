@@ -1,4 +1,3 @@
-from personal_assistant.logging_config import setup_logger
 from personal_assistant.system.cpu import get_cpu_info
 from personal_assistant.system.gpu import get_gpus
 from personal_assistant.system.memory import get_disk_info, get_memory_info
@@ -6,7 +5,6 @@ from personal_assistant.system.os import detect_os, detect_os_architecture, dete
 from personal_assistant.system.python import find_python_versions
 from personal_assistant.system.schema import SystemProfile
 
-logger = setup_logger()
 
 def detect_system_profile() -> SystemProfile:
     os_info = detect_os()
@@ -30,7 +28,7 @@ def detect_system_profile() -> SystemProfile:
 
 def main() -> None:
     system_profile = detect_system_profile()
-    logger.info("System Profile: %s", system_profile)
+    print("System Profile:", system_profile)
 
 if __name__ == "__main__":
     main()

@@ -3,9 +3,6 @@ import platform
 import subprocess
 from pathlib import Path
 
-from personal_assistant.logging_config import setup_logger
-
-logger = setup_logger()
 
 def find_python_versions() -> list[dict[str, str]]:
     system = platform.system()
@@ -91,4 +88,4 @@ def find_python_versions() -> list[dict[str, str]]:
 
 
 if __name__ == "__main__":
-    logger.info("Python Versions: %s", find_python_versions())
+    print("Python Versions:", find_python_versions())
