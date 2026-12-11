@@ -14,5 +14,5 @@ def test_detect_cpus():
     assert hasattr(cpu, "logical_cores")
     assert isinstance(cpu.logical_cores, int)
     assert hasattr(cpu, "frequency_mhz")
-    assert isinstance(cpu.frequency_mhz, float) or isinstance(cpu.frequency_mhz, int)
+    assert isinstance(cpu.frequency_mhz, (float, int))
     
