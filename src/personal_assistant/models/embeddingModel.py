@@ -28,8 +28,22 @@ class embeddingModel(BaseEmbeddingModel):
             warnings.warn("Running on CPU, performance may be slower.")
         self.model_name = model_name
 
-        self.model = SentenceTransformer(model_name, device=self.device, local_files_only=True)
+        try:
+            self.model = SentenceTransformer(
+                model_name,
+                device=self.device,
+                local_files_only=True
+            )
 
+        except (OSError, ValueError):
+            print(f"Model {model_name} not found locally. Downloading...")
+
+            self.model = SentenceTransformer(
+                model_name,
+                device=self.device,
+                local_files_only=False
+            )
+            
         # name of the prompt used for queries, or None if queries are encoded like documents.
         # sentence-transformers fills in an empty "query" prompt for models whose config
         # defines none, so only a non-empty prompt counts.

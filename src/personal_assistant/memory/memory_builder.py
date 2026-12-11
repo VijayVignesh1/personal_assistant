@@ -1,5 +1,6 @@
 import datetime
 import json
+import re
 import uuid
 from collections import defaultdict
 
@@ -191,7 +192,8 @@ class MemoryBuilder:
 
         async for token in self.llm_model(context):
             memory_response += token.message.content
-
+        memory_response = re.sub(r"```(?:json)?\s*|\s*```", "", memory_response).strip()
+        
         update: dict[str, str]
         memory_dict: dict[str, list[Memory]] = defaultdict(list)
         try:
