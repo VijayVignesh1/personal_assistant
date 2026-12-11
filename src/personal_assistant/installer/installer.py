@@ -1,5 +1,6 @@
 import argparse
 import os
+import platform
 import subprocess
 import sys
 from importlib.metadata import version
@@ -8,6 +9,7 @@ from pathlib import Path
 from personal_assistant.installer.env_analysis import analyze_environment
 from personal_assistant.installer.services import (
     ensure_docker_installed,
+    install_ollama,
     install_searxng,
 )
 
@@ -70,6 +72,14 @@ def install( dev: bool) -> None:
 
     # Install SearXNG
     install_searxng()
+
+    ollama_installed = install_ollama()
+
+    if not ollama_installed:
+        print(
+            "Ollama is not installed. "
+            "Please install Ollama manually from https://ollama.com/download"
+        )
     
     print("Installation completed successfully.")
 
@@ -140,7 +150,20 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    # Check root privileges
+    # macOS: Never run the installer as root.
+    if platform.system() == "Darwin":
+        if os.geteuid() == 0:
+            print(
+                "Please run the installer without sudo. "
+                "Homebrew and Docker Desktop must be installed "
+                "as your normal user."
+            )
+            sys.exit(1)
+
+        install(args.dev)
+        return
+
+    # Linux: Request root privileges if necessary.
     if os.geteuid() != 0:
         result = subprocess.run(
             ["sudo", sys.executable, *sys.argv],
@@ -148,7 +171,10 @@ def main() -> None:
         )
 
         if result.returncode != 0:
-            print(f"Installation failed with exit code: {result.returncode}")
+            print(
+                f"Installation failed with exit code: "
+                f"{result.returncode}"
+            )
             sys.exit(result.returncode)
 
         return

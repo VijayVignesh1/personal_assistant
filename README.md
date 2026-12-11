@@ -42,8 +42,9 @@ A privacy-focused personal AI assistant with long-term memory, semantic retrieva
 
 ## Prequisites
 - Python 3.11–3.13
-- [uv](https://docs.astral.sh/uv/)
-- Docker
+- Operating System
+  - macOS 14 (Sonoma) or later
+  - Linux
 
 ## Installation
 
@@ -53,6 +54,12 @@ git clone <repository-url>
 
 # Go to project root
 cd personal_assistant
+
+# Create virtual environment
+python3 -m venv .venv
+
+# Activate virtual environment
+source .venv/bin/activate
 
 # Install the cli
 ./install.sh
